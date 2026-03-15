@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Temp Mail - Dịch Vụ Email Ảo Miễn Phí</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; scroll-behavior: smooth; }
+        
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .nav-link { cursor: pointer; transition: all 0.2s; position: relative; }
+        .nav-link:hover { color: #2563eb; }
+        .nav-link.active { color: #2563eb; font-weight: 700; }
+        .nav-link.active::after {
+            content: '';
+            position: absolute;
+            bottom: -18px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background-color: #2563eb;
+        }
+        
+        .hidden-page { display: none; }
+        .hero-gradient { background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%); }
+
+        /* Animation cho Tin nhắn rác */
+        .spam-message {
+            position: absolute;
+            padding: 8px 14px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            font-size: 13px;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            opacity: 0;
+            border: 1px solid #fee2e2;
+            white-space: nowrap;
+        }
+
+        /* Khiên xuất hiện đè lên tin nhắn rác */
+        .spam-message.vanishing::after {
+            content: '\f3ed'; /* Shield icon FontAwesome */
+            font-family: "Font Awesome 5 Free";
+            font-weight: 900;
+            position: absolute;
+            inset: 0;
+            background: rgba(37, 99, 235, 0.9);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            font-size: 20px;
+            animation: shield-pop 0.4s ease-out forwards;
+        }
+
+        @keyframes shield-pop {
+            0% { transform: scale(0); opacity: 0; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes fly-in {
+            0% { transform: translate(var(--start-x), var(--start-y)) rotate(var(--rot)); opacity: 0; }
+            20% { opacity: 1; }
+            100% { transform: translate(var(--mid-x), var(--mid-y)) rotate(0deg); opacity: 1; }
+        }
+
+        @keyframes vanish-out {
+            0% { transform: translate(var(--mid-x), var(--mid-y)) scale(1); opacity: 1; }
+            100% { transform: translate(var(--mid-x), var(--mid-y)) scale(0); opacity: 0; }
+        }
+
+        /* Tiêu đề ẩn ban đầu */
+        #hero-title {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #hero-title.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .shield-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 140%;
+            height: 180%;
+            border: 2px solid rgba(37, 99, 235, 0.1);
+            border-radius: 50%;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 1s;
+        }
+        
+        #hero-title.visible .shield-ring {
+            opacity: 1;
+            animation: pulse-shield 3s infinite;
+        }
+
+        @keyframes pulse-shield {
+            0% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.1; }
+            50% { transform: translate(-50%, -50%) scale(1.05); opacity: 0.3; }
+            100% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.1; }
+        }
+
+        .code-block {
+            background: #1e293b;
+            color: #f8fafc;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            margin: 1rem 0;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col">
+
+    <!-- Navigation -->
+    <nav class="bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-2 cursor-pointer" onclick="showPage('home')">
+                <div class="bg-blue-600 p-2 rounded-lg">
+                    <i class="fas fa-envelope-open-text text-white text-xl"></i>
+                </div>
+                <span class="text-xl font-bold text-slate-800">Temp Mail</span>
+            </div>
+            <div class="flex space-x-6 text-sm font-medium text-slate-600">
+                <span id="nav-home" class="nav-link active" onclick="showPage('home')">Trang chủ</span>
+                <span id="nav-mail" class="nav-link" onclick="showPage('mail')">Mail</span>
+                <span id="nav-api" class="nav-link" onclick="showPage('api')">API</span>
+                <span id="nav-privacy" class="nav-link" onclick="showPage('privacy')">Bảo mật</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page: Home (Introduction) -->
+    <div id="page-home" class="flex-1 overflow-hidden">
+        <section class="hero-gradient py-28 px-4 relative min-h-[600px] flex items-center">
+            <!-- Animation Container cho Spam -->
+            <div id="spam-container" class="absolute inset-0 pointer-events-none"></div>
+
+            <div class="max-w-4xl mx-auto text-center space-y-8 relative z-20">
+                <div class="relative inline-block">
+                    <div class="shield-ring"></div>
+                    
+                    <!-- Tiêu đề sẽ xuất hiện sau -->
+                    <h1 id="hero-title" class="text-4xl md:text-6xl font-extrabold text-slate-900 leading-tight relative px-4">
+                        Bảo vệ hộp thư cá nhân với <span class="text-blue-600">Email ảo</span>
+                    </h1>
+                </div>
+                
+                <div id="hero-desc" class="opacity-0 transition-opacity duration-1000 delay-700">
+                    <p class="text-lg text-slate-600 max-w-2xl mx-auto">
+                        Temp Mail cung cấp địa chỉ email tạm thời, ẩn danh và hoàn toàn miễn phí. Giúp bạn tránh xa spam, quảng cáo và các mối đe dọa trực tuyến.
+                    </p>
+                    <div class="pt-8">
+                        <button onclick="showPage('mail')" class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-full font-bold text-lg shadow-xl shadow-blue-200 transition-all transform hover:scale-105 active:scale-95">
+                            Bắt đầu tạo Email ngay
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features Section -->
+        <section class="max-w-6xl mx-auto px-4 py-16">
+            <div class="grid md:grid-cols-3 gap-8 text-center">
+                <div class="p-8 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto text-2xl">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-800">Quyền riêng tư</h3>
+                    <p class="text-slate-500 text-sm leading-relaxed">Chúng tôi không bao giờ yêu cầu dữ liệu cá nhân. Bạn hoàn toàn ẩn danh.</p>
+                </div>
+                <div class="p-8 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <div class="w-16 h-16 bg-green-50 text-green-600 rounded-full flex items-center justify-center mx-auto text-2xl">
+                        <i class="fas fa-bolt"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-800">Tốc độ tức thì</h3>
+                    <p class="text-slate-500 text-sm leading-relaxed">Email được tạo ra ngay lập tức và hộp thư đến được làm mới liên tục.</p>
+                </div>
+                <div class="p-8 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <div class="w-16 h-16 bg-purple-50 text-purple-600 rounded-full flex items-center justify-center mx-auto text-2xl">
+                        <i class="fas fa-trash-alt"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-800">Tự động hủy</h3>
+                    <p class="text-slate-500 text-sm leading-relaxed">Mọi tin nhắn và tài khoản sẽ tự hủy sau một thời gian nhất định.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Page: Mail (The Tool) -->
+    <div id="page-mail" class="hidden-page flex-1">
+        <main class="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
+            <!-- Email Display & Controls -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+                    <div class="flex-1 space-y-2">
+                        <label class="text-sm font-semibold text-slate-500 uppercase tracking-wider text-left block">Địa chỉ email của bạn</label>
+                        <div class="flex items-center space-x-2">
+                            <input id="email-address" type="text" readonly value="Đang tạo..." 
+                                class="w-full bg-slate-100 border-none rounded-xl px-4 py-3 text-lg font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none">
+                            <button id="copy-btn" title="Sao chép" class="bg-blue-600 hover:bg-blue-700 text-white p-3.5 rounded-xl transition-all active:scale-95 shadow-lg shadow-blue-200">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                            <button id="refresh-address-btn" title="Đổi địa chỉ mới" class="bg-slate-100 hover:bg-slate-200 text-slate-600 p-3.5 rounded-xl transition-all active:scale-95">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex flex-col space-y-2">
+                        <span id="countdown" class="text-xs text-slate-400 text-center md:text-right">Tự động làm mới sau 10s...</span>
+                        <button id="check-mail-btn" class="w-full md:w-auto flex items-center justify-center space-x-2 bg-green-500 hover:bg-green-600 text-white font-semibold px-6 py-3.5 rounded-xl transition-all shadow-lg shadow-green-100">
+                            <i class="fas fa-redo"></i>
+                            <span>Làm mới hộp thư</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <aside class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col h-[500px]">
+                    <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 rounded-t-2xl">
+                        <h2 class="font-bold text-slate-800">Hộp thư đến</h2>
+                        <span id="mail-count" class="bg-blue-100 text-blue-600 text-xs font-bold px-2 py-1 rounded-full">0</span>
+                    </div>
+                    <div id="inbox-list" class="overflow-y-auto flex-1 divide-y divide-slate-50"></div>
+                </aside>
+
+                <article class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col h-[500px]">
+                    <div id="email-view-header" class="p-4 border-b border-slate-100 bg-slate-50/50 rounded-t-2xl">
+                        <h2 class="font-bold text-slate-800">Nội dung thư</h2>
+                    </div>
+                    <div id="email-body" class="p-6 overflow-y-auto flex-1 bg-white">
+                        <div class="flex flex-col items-center justify-center h-full text-slate-400 space-y-4 text-center">
+                            <i class="fas fa-envelope-open text-4xl opacity-20"></i>
+                            <p>Vui lòng chọn một thư từ danh sách bên trái</p>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </main>
+    </div>
+
+    <!-- API Page -->
+    <div id="page-api" class="hidden-page flex-1 max-w-5xl mx-auto p-6 w-full">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 space-y-8">
+            <header>
+                <h1 class="text-3xl font-bold text-slate-800 mb-2">Tài liệu API cho Nhà phát triển</h1>
+                <p class="text-slate-600 italic">Dịch vụ của chúng tôi được xây dựng dựa trên nền tảng mạnh mẽ của Mail.tm</p>
+            </header>
+
+            <section class="space-y-4">
+                <h2 class="text-xl font-bold text-blue-600 flex items-center gap-2">
+                    <i class="fas fa-link"></i> Điểm cuối cơ bản (Base URL)
+                </h2>
+                <div class="code-block">https://api.mail.tm</div>
+            </section>
+
+            <section class="space-y-4">
+                <h2 class="text-xl font-bold text-blue-600 flex items-center gap-2">
+                    <i class="fas fa-terminal"></i> Các bước tích hợp
+                </h2>
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div class="p-4 border border-slate-100 rounded-xl bg-slate-50">
+                        <h3 class="font-bold text-slate-700 mb-2">1. Lấy tên miền</h3>
+                        <p class="text-sm text-slate-500 mb-3">Lấy danh sách các tên miền có sẵn để tạo email.</p>
+                        <div class="text-xs bg-slate-200 p-2 rounded font-mono">GET /domains</div>
+                    </div>
+                    <div class="p-4 border border-slate-100 rounded-xl bg-slate-50">
+                        <h3 class="font-bold text-slate-700 mb-2">2. Tạo tài khoản</h3>
+                        <p class="text-sm text-slate-500 mb-3">Đăng ký một địa chỉ email mới với mật khẩu.</p>
+                        <div class="text-xs bg-slate-200 p-2 rounded font-mono">POST /accounts</div>
+                    </div>
+                    <div class="p-4 border border-slate-100 rounded-xl bg-slate-50">
+                        <h3 class="font-bold text-slate-700 mb-2">3. Lấy mã Token</h3>
+                        <p class="text-sm text-slate-500 mb-3">Xác thực để nhận JWT Token dùng cho các yêu cầu sau.</p>
+                        <div class="text-xs bg-slate-200 p-2 rounded font-mono">POST /token</div>
+                    </div>
+                    <div class="p-4 border border-slate-100 rounded-xl bg-slate-50">
+                        <h3 class="font-bold text-slate-700 mb-2">4. Đọc tin nhắn</h3>
+                        <p class="text-sm text-slate-500 mb-3">Truy xuất danh sách hoặc nội dung chi tiết của email.</p>
+                        <div class="text-xs bg-slate-200 p-2 rounded font-mono">GET /messages</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="space-y-4">
+                <h2 class="text-xl font-bold text-blue-600">Mẫu yêu cầu (Fetch API)</h2>
+                <div class="code-block">
+fetch('https://api.mail.tm/accounts', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    address: 'user@example.com',
+    password: 'securePassword123'
+  })
+}).then(res => res.json()).then(console.log);
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Privacy Page -->
+    <div id="page-privacy" class="hidden-page flex-1 max-w-5xl mx-auto p-6 w-full">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 space-y-8">
+            <header class="text-center border-b border-slate-100 pb-8">
+                <h1 class="text-3xl font-bold text-slate-800 mb-4">Chính sách Bảo mật & Quyền riêng tư</h1>
+                <p class="text-slate-500">Chúng tôi coi trọng sự riêng tư của bạn hơn bất cứ điều gì.</p>
+            </header>
+
+            <div class="grid md:grid-cols-2 gap-8">
+                <div class="space-y-4">
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fas fa-user-secret text-blue-600"></i> Không thu thập dữ liệu
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        Dịch vụ Temp Mail không yêu cầu tên, số điện thoại hoặc địa chỉ email thật của bạn. Chúng tôi không lưu trữ địa chỉ IP của người dùng và không sử dụng cookie theo dõi hành vi.
+                    </p>
+                </div>
+                <div class="space-y-4">
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fas fa-clock text-blue-600"></i> Lưu trữ tạm thời
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        Tất cả các email nhận được chỉ được lưu trữ trong một khoảng thời gian ngắn trên máy chủ và sẽ tự động xóa vĩnh viễn sau đó. Chúng tôi không giữ bản sao lưu của các email đã bị xóa.
+                    </p>
+                </div>
+                <div class="space-y-4">
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fas fa-shield-virus text-blue-600"></i> Lọc mã độc
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        Hệ thống của chúng tôi tự động quét và loại bỏ các tệp đính kèm nguy hiểm hoặc các liên kết lừa đảo được gửi đến hộp thư ảo để bảo vệ thiết bị của bạn.
+                    </p>
+                </div>
+                <div class="space-y-4">
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fas fa-handshake text-blue-600"></i> Không chia sẻ bên thứ ba
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        Vì chúng tôi không thu thập thông tin cá nhân, nên không có bất kỳ dữ liệu nào được bán hoặc chia sẻ cho các công ty quảng cáo hay bên thứ ba nào khác.
+                    </p>
+                </div>
+            </div>
+
+            <div class="bg-blue-50 p-6 rounded-2xl border border-blue-100">
+                <h3 class="font-bold text-blue-800 mb-2">Lời khuyên sử dụng:</h3>
+                <ul class="text-blue-700 text-sm space-y-2 list-disc pl-5">
+                    <li>Không sử dụng email ảo cho các giao dịch tài chính hoặc thông tin cực kỳ quan trọng.</li>
+                    <li>Email ảo phù hợp nhất để đăng ký thử nghiệm dịch vụ hoặc tránh spam khi đọc tin tức.</li>
+                    <li>Luôn ghi nhớ rằng email này có thể bị người khác truy cập nếu họ biết chính xác địa chỉ và tên miền trong một số điều kiện đặc biệt.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-8 mt-auto px-4">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4 text-slate-400 text-sm">
+            <div class="flex items-center space-x-2">
+                <i class="fas fa-envelope-open-text"></i>
+                <span class="font-bold text-slate-600">Temp Mail</span>
+            </div>
+            <p>&copy; 2024 Dịch vụ Email Ảo. Powered by Mail.tm.</p>
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 z-[100] pointer-events-none">
+        <div class="bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl flex items-center space-x-3 border border-slate-700">
+            <i class="fas fa-check-circle text-green-400"></i>
+            <span id="toast-msg">Thông báo</span>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://api.mail.tm';
+        let currentAccount = null;
+        let messages = [];
+        let refreshTimer = 10;
+        let timerInterval;
+        let isShieldActive = false;
+
+        // --- Home Animation Logic ---
+        const spamTexts = [
+            "Quảng cáo rác!", "Trúng 1 tỷ đồng!", "Dịch vụ vay vốn", "Kèo thơm 18+", 
+            "Spam Message", "Mua hàng ngay", "Giảm giá 99%", "Đăng ký ngay",
+            "Mất nick FB?", "Việc nhẹ lương cao"
+        ];
+
+        function initHomeSequence() {
+            const title = document.getElementById('hero-title');
+            const desc = document.getElementById('hero-desc');
+            const container = document.getElementById('spam-container');
+            
+            // Xóa hết spam cũ nếu có
+            container.innerHTML = '';
+            title.classList.remove('visible');
+            desc.classList.add('opacity-0');
+            isShieldActive = false;
+
+            // Giai đoạn 1: Spam bắt đầu bay vào (ngay lập tức)
+            let initialSpamInterval = setInterval(() => {
+                if (document.getElementById('page-home').classList.contains('hidden-page')) {
+                    clearInterval(initialSpamInterval);
+                    return;
+                }
+                createSpamItem();
+            }, 400);
+
+            // Giai đoạn 2: Sau 2.5s, Tiêu đề bắt đầu xuất hiện
+            setTimeout(() => {
+                title.classList.add('visible');
+                desc.classList.remove('opacity-0');
+                
+                // Giai đoạn 3: Sau khi tiêu đề hiện lên 1s (tổng 3.5s), Khiên kích hoạt
+                setTimeout(() => {
+                    isShieldActive = true;
+                }, 1000);
+            }, 2500);
+        }
+
+        function createSpamItem() {
+            const container = document.getElementById('spam-container');
+            if (!container || document.getElementById('page-home').classList.contains('hidden-page')) return;
+
+            const spam = document.createElement('div');
+            spam.className = 'spam-message';
+            spam.innerHTML = `<i class="fas fa-exclamation-triangle text-red-500"></i> <span>${spamTexts[Math.floor(Math.random() * spamTexts.length)]}</span>`;
+            
+            // Tọa độ ngẫu nhiên xung quanh màn hình
+            const side = Math.floor(Math.random() * 4);
+            let startX, startY;
+            if(side === 0) { startX = '-200px'; startY = Math.random() * 80 + 10 + '%'; }
+            else if(side === 1) { startX = '120%'; startY = Math.random() * 80 + 10 + '%'; }
+            else if(side === 2) { startX = Math.random() * 80 + 10 + '%'; startY = '-200px'; }
+            else { startX = Math.random() * 80 + 10 + '%'; startY = '120%'; }
+
+            // Điểm giữa (khu vực tiêu đề)
+            const midX = (window.innerWidth / 2 + (Math.random() * 200 - 100)) + 'px';
+            const midY = (window.innerHeight / 2.5 + (Math.random() * 100 - 50)) + 'px';
+
+            spam.style.setProperty('--start-x', startX);
+            spam.style.setProperty('--start-y', startY);
+            spam.style.setProperty('--mid-x', midX);
+            spam.style.setProperty('--mid-y', midY);
+            spam.style.setProperty('--rot', (Math.random() * 40 - 20) + 'deg');
+
+            spam.style.animation = 'fly-in 4s ease-out forwards';
+            container.appendChild(spam);
+
+            // Kiểm tra va chạm với khiên ảo
+            const checkShield = setInterval(() => {
+                if (isShieldActive) {
+                    // Khi khiên hoạt động, sau một khoảng thời gian bay vào, tin nhắn sẽ bị chặn
+                    setTimeout(() => {
+                        spam.classList.add('vanishing');
+                        spam.style.animation = 'vanish-out 0.5s ease-in forwards';
+                        clearInterval(checkShield);
+                        setTimeout(() => spam.remove(), 600);
+                    }, 500 + Math.random() * 1000); // Ngẫu nhiên thời gian chặn sau khi bay vào
+                    clearInterval(checkShield);
+                }
+            }, 100);
+
+            // Tự xóa nếu không bị chặn (phòng hờ)
+            setTimeout(() => {
+                clearInterval(checkShield);
+                if (spam.parentNode) spam.remove();
+            }, 6000);
+        }
+
+        // --- Core App Logic ---
+        function showPage(pageId) {
+            document.querySelectorAll('[id^="page-"]').forEach(p => p.classList.add('hidden-page'));
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            document.getElementById(`page-${pageId}`).classList.remove('hidden-page');
+            const navItem = document.getElementById(`nav-${pageId}`);
+            if (navItem) navItem.classList.add('active');
+            
+            if (pageId === 'home') initHomeSequence();
+            if (pageId === 'mail' && !currentAccount) initMailSystem();
+            window.scrollTo(0, 0);
+        }
+
+        async function initMailSystem() {
+            if (currentAccount) return;
+            startCountdown();
+            await createNewAccount();
+            fetchMessages();
+        }
+
+        async function getDomain() {
+            try {
+                const res = await fetch(`${API_URL}/domains`);
+                const data = await res.json();
+                return data['hydra:member'][0].domain;
+            } catch (err) { return "mail.tm"; }
+        }
+
+        async function createNewAccount() {
+            try {
+                const domain = await getDomain();
+                const username = Math.random().toString(36).substring(2, 12);
+                const password = 'password123';
+                const email = `${username}@${domain}`;
+                await fetch(`${API_URL}/accounts`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ address: email, password: password })
+                });
+                const tokenRes = await fetch(`${API_URL}/token`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ address: email, password: password })
+                });
+                const tokenData = await tokenRes.json();
+                currentAccount = { address: email, token: tokenData.token, id: tokenData.id };
+                document.getElementById('email-address').value = email;
+                showToast('Email ảo đã sẵn sàng!');
+            } catch (err) { showToast('Lỗi hệ thống'); }
+        }
+
+        async function fetchMessages() {
+            if (!currentAccount || document.getElementById('page-mail').classList.contains('hidden-page')) return;
+            try {
+                const res = await fetch(`${API_URL}/messages`, {
+                    headers: { 'Authorization': `Bearer ${currentAccount.token}` }
+                });
+                const data = await res.json();
+                const newMessages = data['hydra:member'];
+                if (JSON.stringify(newMessages) !== JSON.stringify(messages)) {
+                    messages = newMessages;
+                    renderInbox();
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        function renderInbox() {
+            const list = document.getElementById('inbox-list');
+            document.getElementById('mail-count').innerText = messages.length;
+            if (messages.length === 0) {
+                list.innerHTML = `<div class="p-8 text-center text-slate-400 space-y-3"><i class="fas fa-inbox text-4xl opacity-20"></i><p>Hộp thư trống</p></div>`;
+                return;
+            }
+            list.innerHTML = messages.map(msg => `
+                <div onclick="readMessage('${msg.id}')" class="p-4 hover:bg-blue-50 cursor-pointer transition-all border-l-4 border-transparent hover:border-blue-500 group">
+                    <div class="flex justify-between items-start mb-1">
+                        <span class="font-bold text-slate-800 truncate pr-2 group-hover:text-blue-700">${msg.from.name || msg.from.address}</span>
+                        <span class="text-[10px] text-slate-400 whitespace-nowrap">${new Date(msg.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                    </div>
+                    <div class="text-sm font-semibold text-slate-600 truncate">${msg.subject}</div>
+                </div>
+            `).join('');
+        }
+
+        async function readMessage(id) {
+            const body = document.getElementById('email-body');
+            body.innerHTML = `<div class="flex items-center justify-center h-full"><div class="loader"></div></div>`;
+            try {
+                const res = await fetch(`${API_URL}/messages/${id}`, {
+                    headers: { 'Authorization': `Bearer ${currentAccount.token}` }
+                });
+                const msg = await res.json();
+                document.getElementById('email-view-header').innerHTML = `<div class="space-y-1"><h2 class="font-bold text-slate-800 text-lg">${msg.subject}</h2><div class="text-xs text-slate-500">Từ: <span class="font-medium text-blue-600">${msg.from.address}</span></div></div>`;
+                if (msg.html && msg.html.length > 0) {
+                    const blob = new Blob([msg.html[0]], { type: 'text/html' });
+                    body.innerHTML = `<iframe src="${URL.createObjectURL(blob)}" class="w-full h-full border-none"></iframe>`;
+                } else {
+                    body.innerHTML = `<div class="whitespace-pre-wrap text-slate-700 leading-relaxed p-4">${msg.text}</div>`;
+                }
+            } catch (err) { body.innerHTML = `<div class="text-red-500 p-4 font-bold">Lỗi tải nội dung.</div>`; }
+        }
+
+        function startCountdown() {
+            clearInterval(timerInterval);
+            refreshTimer = 10;
+            timerInterval = setInterval(() => {
+                refreshTimer--;
+                document.getElementById('countdown').innerText = `Tự động làm mới sau ${refreshTimer}s...`;
+                if (refreshTimer <= 0) { fetchMessages(); refreshTimer = 10; }
+            }, 1000);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+
+        document.getElementById('copy-btn').addEventListener('click', () => {
+            document.getElementById('email-address').select();
+            document.execCommand('copy');
+            showToast('Đã sao chép!');
+        });
+
+        document.getElementById('refresh-address-btn').addEventListener('click', () => {
+            if (confirm('Nhận địa chỉ mới?')) { currentAccount = null; initMailSystem(); }
+        });
+
+        document.getElementById('check-mail-btn').addEventListener('click', () => {
+            fetchMessages(); startCountdown(); showToast('Đã cập nhật');
+        });
+
+        window.onload = () => showPage('home');
+    </script>
+</body>
+</html>
