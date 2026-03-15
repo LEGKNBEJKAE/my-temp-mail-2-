@@ -136,9 +136,47 @@
             margin: 1rem 0;
             overflow-x: auto;
         }
+
+        /* Overlay Thông báo phát triển */
+        #dev-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        #dev-modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
     </style>
 </head>
 <body class="bg-slate-50 min-h-screen flex flex-col">
+
+    <!-- Development Notice Modal -->
+    <div id="dev-modal-overlay">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 transform transition-all scale-95 opacity-0 duration-300" id="dev-modal-content">
+            <div class="flex flex-col items-center text-center space-y-4">
+                <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-2xl mb-2">
+                    <i class="fas fa-tools"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-800">Thông báo phát triển</h3>
+                <p class="text-slate-600 leading-relaxed">
+                    Trang web này hiện đang trong quá trình phát triển. Nếu có sai sót hoặc lỗi trong quá trình sử dụng, mong người dùng thông cảm.
+                </p>
+                <button onclick="closeDevModal()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all active:scale-95 shadow-lg shadow-blue-200">
+                    Tôi đã hiểu
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- Navigation -->
     <nav class="bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-50">
@@ -408,6 +446,25 @@ fetch('https://api.mail.tm/accounts', {
         let timerInterval;
         let isShieldActive = false;
 
+        // --- Development Modal Logic ---
+        function openDevModal() {
+            const overlay = document.getElementById('dev-modal-overlay');
+            const content = document.getElementById('dev-modal-content');
+            overlay.classList.add('active');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+            }, 50);
+        }
+
+        function closeDevModal() {
+            const overlay = document.getElementById('dev-modal-overlay');
+            const content = document.getElementById('dev-modal-content');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                overlay.classList.remove('active');
+            }, 300);
+        }
+
         // --- Home Animation Logic ---
         const spamTexts = [
             "Quảng cáo rác!", "Trúng 1 tỷ đồng!", "Dịch vụ vay vốn", "Kèo thơm 18+", 
@@ -630,7 +687,11 @@ fetch('https://api.mail.tm/accounts', {
             fetchMessages(); startCountdown(); showToast('Đã cập nhật');
         });
 
-        window.onload = () => showPage('home');
+        window.onload = () => {
+            showPage('home');
+            // Hiển thị bảng thông báo ngay khi vào trang
+            openDevModal();
+        };
     </script>
 </body>
 </html>
